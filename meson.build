@@ -321,6 +321,13 @@ elif host_machine.system() == 'obos'
 	internal_conf.set10('MLIBC_MAP_FILE_WINDOWS', true)
 	internal_conf.set10('MLIBC_MMAP_ALLOCATE_DSO', true)
 	subdir('sysdeps/obos')
+elif host_machine.system() == 'polaris'
+	rtld_include_dirs += include_directories('sysdeps/polaris/include')
+	libc_include_dirs += include_directories('sysdeps/polaris/include')
+	internal_conf.set10('MLIBC_MAP_DSO_SEGMENTS', true)
+	internal_conf.set10('MLIBC_MAP_FILE_WINDOWS', true)
+	internal_conf.set10('MLIBC_MMAP_ALLOCATE_DSO', true)
+	subdir('sysdeps/polaris')
 elif host_machine.system() == 'zinnia'
 	rtld_include_dirs += include_directories('sysdeps/zinnia/include')
 	libc_include_dirs += include_directories('sysdeps/zinnia/include')
