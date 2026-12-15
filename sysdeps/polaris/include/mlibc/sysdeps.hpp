@@ -27,7 +27,11 @@ struct PolarisSysdepTags : LibcPanic,
                            ClockGet,
                            Clone,
                            PrepareStack,
-                           ThreadExit {};
+                           ThreadExit,
+                           Socket,
+                           Stat,
+                           Dup,
+                           Dup2 {};
 
 template <typename Tag>
 using Sysdeps = SysdepOf<PolarisSysdepTags, Tag>;

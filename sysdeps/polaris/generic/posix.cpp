@@ -2,6 +2,7 @@
 #include <abi-bits/ioctls.h>
 #include <abi-bits/pid_t.h>
 #include <bits/syscall.h>
+#include <cstdint>
 #include <errno.h>
 #include <mlibc/all-sysdeps.hpp>
 #include <mlibc/debug.hpp>
@@ -9,6 +10,7 @@
 #include <mlibc/tcb.hpp>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 #include <sys/types.h>
 #include <sys/uio.h>
 #include <syslog.h>
@@ -27,15 +29,11 @@ namespace mlibc {
 int Sysdeps<Ioctl>::operator()(int fd, unsigned long request, void *arg, int *result) {
 	int ret = syscall(SYSCALL_IOCTL, fd, request, arg);
 	if (ret < 0) {
-		if (result != nullptr) {
-			*result = -1;
-		}
+		*result = -1;
 		return -ret;
 	}
 
-	if (result != nullptr) {
-		*result = ret;
-	}
+	*result = ret;
 	return 0;
 }
 

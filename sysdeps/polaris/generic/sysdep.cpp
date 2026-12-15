@@ -20,7 +20,7 @@ void Sysdeps<LibcLog>::operator()(const char *message) {
 }
 
 [[noreturn]] void Sysdeps<LibcPanic>::operator()() {
-	sysdep<LibcLog>("mlibc panic!");
+	sysdep<LibcLog>("mlibc panic!\r\n");
 	syscall(SYSCALL_EXIT, 1);
 	__builtin_unreachable();
 }
@@ -144,6 +144,17 @@ int Sysdeps<VmProtect>::operator()(void *pointer, size_t size, int prot) {
 	return -syscall(SYSCALL_MPROTECT, (uintptr_t)pointer, size, prot);
 }
 
-int Sysdeps<ClockGet>::operator()(int clock, time_t *secs, long *nanos) { return ENOSYS; }
+int Sysdeps<ClockGet>::operator()(int clock, time_t *secs, long *nanos) {
+	struct timespec ts = {0};
+	int ret = syscall(SYSCALL_GET_TIME, clock, &ts);
+	if (ret < 0) {
+		return -ret;
+	}
+
+	*secs = ts.tv_sec;
+	*nanos = ts.tv_nsec;
+
+	return 0;
+}
 
 } // namespace mlibc

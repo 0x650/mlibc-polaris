@@ -7,6 +7,7 @@ sysdep_supported_options = {
 
 rtld_sources += files(
 	'generic/sysdep.cpp',
+	'generic/posix.cpp',
 	host_machine.cpu_family() / 'arch-syscall.cpp',
 )
 
