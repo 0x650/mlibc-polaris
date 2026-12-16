@@ -35,7 +35,12 @@ namespace mlibc {
 
 int Sysdeps<Clone>::operator()(void *tcb, pid_t *pid_out, void *stack) {
 	(void)tcb;
-	return -syscall(SYSCALL_THREAD_NEW, (uintptr_t)__mlibc_start_thread, (uintptr_t)stack);
+	int ret = syscall(SYSCALL_THREAD_NEW, (uintptr_t)__mlibc_start_thread, (uintptr_t)stack);
+	if (ret < 0) {
+		return -ret;
+	}
+	*pid_out = ret;
+	return 0;
 }
 
 [[noreturn]] void Sysdeps<ThreadExit>::operator()() {

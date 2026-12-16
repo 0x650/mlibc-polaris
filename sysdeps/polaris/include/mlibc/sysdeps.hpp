@@ -31,7 +31,10 @@ struct PolarisSysdepTags : LibcPanic,
                            Socket,
                            Stat,
                            Dup,
-                           Dup2 {};
+                           Dup2,
+                           Fork,
+                           Execve,
+                           Waitpid {};
 
 template <typename Tag>
 using Sysdeps = SysdepOf<PolarisSysdepTags, Tag>;

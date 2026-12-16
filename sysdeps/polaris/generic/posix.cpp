@@ -29,11 +29,15 @@ namespace mlibc {
 int Sysdeps<Ioctl>::operator()(int fd, unsigned long request, void *arg, int *result) {
 	int ret = syscall(SYSCALL_IOCTL, fd, request, arg);
 	if (ret < 0) {
-		*result = -1;
+		if (result != nullptr) {
+			*result = -1;
+		}
 		return -ret;
 	}
 
-	*result = ret;
+	if (result != nullptr) {
+		*result = ret;
+	}
 	return 0;
 }
 
@@ -55,12 +59,43 @@ int Sysdeps<Stat>::operator()(
 		case fsfd_target::fd:
 			return -syscall(SYSCALL_FSTAT, fd, statbuf);
 		case fsfd_target::fd_path:
-			return -syscall(SYSCALL_STATAT, AT_FDCWD, path, flags, statbuf);
+			return -syscall(SYSCALL_STATAT, fd, path, flags, statbuf);
 		default:
 			mlibc::infoLogger() << "mlibc: stat: Unknown fsfd_target: " << (int)fsfdt
 			                    << frg::endlog;
 			return ENOSYS;
 	}
+}
+
+int Sysdeps<Fork>::operator()(pid_t *child) {
+	int ret = syscall(SYSCALL_FORK);
+	if (ret < 0) {
+		return -ret;
+	}
+	*child = ret;
+	return 0;
+}
+
+int Sysdeps<Execve>::operator()(const char *path, char *const argv[], char *const envp[]) {
+	return -syscall(SYSCALL_EXEC, path, argv, envp);
+}
+
+int
+Sysdeps<Waitpid>::operator()(pid_t pid, int *status, int flags, struct rusage *ru, pid_t *ret_pid) {
+	if (ru != nullptr) {
+		mlibc::infoLogger() << "mlibc: waitpid: rusage is not implemented " << frg::endlog;
+		return ENOSYS;
+	}
+again:
+	int ret = syscall(SYSCALL_WAITPID, pid, status, flags);
+	if (ret < 0) {
+		if (ret == -EINTR) {
+			goto again;
+		}
+		return -ret;
+	}
+	*ret_pid = ret;
+	return 0;
 }
 
 // clang-format off
