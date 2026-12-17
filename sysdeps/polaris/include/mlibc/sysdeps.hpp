@@ -34,7 +34,24 @@ struct PolarisSysdepTags : LibcPanic,
                            Dup2,
                            Fork,
                            Execve,
-                           Waitpid {};
+                           Waitpid,
+                           GetGid,
+                           GetEgid,
+                           GetUid,
+                           GetEuid,
+                           GetPid,
+                           GetTid,
+                           GetPpid,
+                           Sigprocmask,
+                           Sigaction,
+                           GetPgid,
+                           GetSid,
+                           SetPgid,
+                           Uname,
+                           GetHostname,
+                           Fcntl,
+                           GetCwd,
+                           Chdir {};
 
 template <typename Tag>
 using Sysdeps = SysdepOf<PolarisSysdepTags, Tag>;

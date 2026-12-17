@@ -98,12 +98,95 @@ again:
 	return 0;
 }
 
-// clang-format off
 int Sysdeps<Socket>::operator()(int family, int type, int protocol, int *fd) STUB_ONLY
 
-int Sysdeps<Dup>::operator()(int fd, int flags, int *newfd) STUB_ONLY
+    gid_t Sysdeps<GetGid>::operator()() {
+	return 0;
+}
 
-int Sysdeps<Dup2>::operator()(int fd, int flags, int newfd) STUB_ONLY
-// clang-format on
+gid_t Sysdeps<GetEgid>::operator()() { return 0; }
+
+uid_t Sysdeps<GetUid>::operator()() { return 0; }
+
+uid_t Sysdeps<GetEuid>::operator()() { return 0; }
+
+pid_t Sysdeps<GetPid>::operator()() { return syscall(SYSCALL_GETPID); }
+
+pid_t Sysdeps<GetTid>::operator()() { return syscall(SYSCALL_GETTID); }
+
+pid_t Sysdeps<GetPpid>::operator()() { return syscall(SYSCALL_GETPPID); }
+
+int Sysdeps<GetPgid>::operator()(pid_t pid, pid_t *pgid) { return 0; }
+
+int Sysdeps<GetSid>::operator()(pid_t pid, pid_t *sid) { return 0; }
+
+int Sysdeps<SetPgid>::operator()(pid_t pid, pid_t pgid) { return 0; }
+
+int Sysdeps<Sigprocmask>::operator()(
+    int how, const sigset_t *__restrict set, sigset_t *__restrict retrieve
+) {
+	mlibc::infoLogger() << "mlibc: sys_sigprocmask() is a stub" << frg::endlog;
+	return 0;
+}
+
+int Sysdeps<Sigaction>::operator()(
+    int sig, const struct sigaction *__restrict act, struct sigaction *__restrict oact
+) {
+	mlibc::infoLogger() << "mlibc: sys_sigaction() is a stub" << frg::endlog;
+	return 0;
+}
+
+int Sysdeps<Uname>::operator()(struct utsname *buf) { return -syscall(SYSCALL_UNAME, buf); }
+
+int Sysdeps<GetHostname>::operator()(char *buffer, size_t bufsize) {
+	struct utsname name;
+	int i = sysdep<Uname>(&name);
+	if (i)
+		return i;
+	if (bufsize >= sizeof(name.nodename))
+		bufsize = sizeof(name.nodename) - 1;
+	memcpy(buffer, name.nodename, bufsize);
+	return 0;
+}
+
+int Sysdeps<Fcntl>::operator()(int fd, int request, va_list args, int *result) {
+	int ret = syscall(SYSCALL_FCNTL, fd, request, va_arg(args, size_t));
+	if (ret < 0) {
+		return -ret;
+	}
+	if (result != nullptr) {
+		*result = ret;
+	}
+	return 0;
+}
+
+int Sysdeps<GetCwd>::operator()(char *buffer, size_t size) {
+	return -syscall(SYSCALL_GETCWD, (size_t)buffer, size);
+}
+
+int Sysdeps<Chdir>::operator()(const char *path) { return -syscall(SYSCALL_CHDIR, (size_t)path); }
+
+int Sysdeps<Dup>::operator()(int fd, int flags, int *newfd) {
+	int ret = syscall(SYSCALL_FCNTL, fd, F_DUPFD, flags);
+	if (ret < 0) {
+		return -ret;
+	}
+	if (newfd != nullptr) {
+		*newfd = ret;
+	}
+	return 0;
+}
+
+int Sysdeps<Dup2>::operator()(int fd, int flags, int newfd) {
+	if (fd == newfd) {
+		return 0;
+	}
+
+	int ret = syscall(SYSCALL_DUP3, fd, newfd, flags);
+	if (ret < 0) {
+		return -ret;
+	}
+	return 0;
+}
 
 } // namespace mlibc
