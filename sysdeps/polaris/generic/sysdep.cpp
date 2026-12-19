@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <errno.h>
 #include <mlibc/all-sysdeps.hpp>
+#include <mlibc/debug.hpp>
 #include <mlibc/sysdeps.hpp>
 #include <mlibc/tcb.hpp>
 #include <stddef.h>
@@ -155,6 +156,23 @@ int Sysdeps<ClockGet>::operator()(int clock, time_t *secs, long *nanos) {
 	*nanos = ts.tv_nsec;
 
 	return 0;
+}
+
+int Sysdeps<Stat>::operator()(
+    fsfd_target fsfdt, int fd, const char *path, int flags, struct stat *statbuf
+) {
+	switch (fsfdt) {
+		case fsfd_target::path:
+			return -syscall(SYSCALL_STATAT, AT_FDCWD, path, flags, statbuf);
+		case fsfd_target::fd:
+			return -syscall(SYSCALL_FSTAT, fd, statbuf);
+		case fsfd_target::fd_path:
+			return -syscall(SYSCALL_STATAT, fd, path, flags, statbuf);
+		default:
+			mlibc::infoLogger() << "mlibc: stat: Unknown fsfd_target: " << (int)fsfdt
+			                    << frg::endlog;
+			return ENOSYS;
+	}
 }
 
 } // namespace mlibc

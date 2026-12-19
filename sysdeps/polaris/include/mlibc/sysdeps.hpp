@@ -51,7 +51,10 @@ struct PolarisSysdepTags : LibcPanic,
                            GetHostname,
                            Fcntl,
                            GetCwd,
-                           Chdir {};
+                           Chdir,
+                           Ppoll,
+                           Poll,
+                           Pselect {};
 
 template <typename Tag>
 using Sysdeps = SysdepOf<PolarisSysdepTags, Tag>;

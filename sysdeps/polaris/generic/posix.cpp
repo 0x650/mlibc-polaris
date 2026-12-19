@@ -10,6 +10,7 @@
 #include <mlibc/tcb.hpp>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/types.h>
 #include <sys/uio.h>
@@ -48,23 +49,6 @@ int Sysdeps<Isatty>::operator()(int fd) {
 		return 0;
 
 	return ENOTTY;
-}
-
-int Sysdeps<Stat>::operator()(
-    fsfd_target fsfdt, int fd, const char *path, int flags, struct stat *statbuf
-) {
-	switch (fsfdt) {
-		case fsfd_target::path:
-			return -syscall(SYSCALL_STATAT, AT_FDCWD, path, flags, statbuf);
-		case fsfd_target::fd:
-			return -syscall(SYSCALL_FSTAT, fd, statbuf);
-		case fsfd_target::fd_path:
-			return -syscall(SYSCALL_STATAT, fd, path, flags, statbuf);
-		default:
-			mlibc::infoLogger() << "mlibc: stat: Unknown fsfd_target: " << (int)fsfdt
-			                    << frg::endlog;
-			return ENOSYS;
-	}
 }
 
 int Sysdeps<Fork>::operator()(pid_t *child) {
@@ -186,6 +170,109 @@ int Sysdeps<Dup2>::operator()(int fd, int flags, int newfd) {
 	if (ret < 0) {
 		return -ret;
 	}
+	return 0;
+}
+
+int Sysdeps<Ppoll>::operator()(
+    struct pollfd *fds,
+    nfds_t count,
+    const struct timespec *timeout,
+    const sigset_t *sigmask,
+    int *num_events
+) {
+	ssize_t ret = syscall(SYSCALL_PPOLL, fds, count, timeout, sigmask);
+	if (ret < 0) {
+		return -ret;
+	}
+
+	if (num_events != nullptr) {
+		*num_events = ret;
+	}
+
+	return 0;
+}
+
+int Sysdeps<Poll>::operator()(struct pollfd *fds, nfds_t count, int timeout, int *num_events) {
+	struct timespec ts;
+	ts.tv_sec = timeout / 1000;
+	ts.tv_nsec = (timeout % 1000) * 1000000;
+
+	return sysdep<Ppoll>(fds, count, timeout != -1 ? &ts : nullptr, nullptr, num_events);
+}
+
+int Sysdeps<Pselect>::operator()(
+    int num_fds,
+    fd_set *read_set,
+    fd_set *write_set,
+    fd_set *except_set,
+    const struct timespec *timeout,
+    const sigset_t *sigmask,
+    int *num_events
+) {
+	pollfd *fds = (pollfd *)malloc(num_fds * sizeof(pollfd));
+
+	if (fds == NULL)
+		return ENOMEM;
+
+	int actual_count = 0;
+
+	for (int fd = 0; fd < num_fds; ++fd) {
+		short events = 0;
+		if (read_set && FD_ISSET(fd, read_set)) {
+			events |= POLLIN;
+		}
+
+		if (write_set && FD_ISSET(fd, write_set)) {
+			events |= POLLOUT;
+		}
+
+		if (except_set && FD_ISSET(fd, except_set)) {
+			events |= POLLPRI;
+		}
+
+		if (events) {
+			fds[actual_count].fd = fd;
+			fds[actual_count].events = events;
+			fds[actual_count].revents = 0;
+			actual_count++;
+		}
+	}
+
+	int num;
+	int err = sysdep<Ppoll>(fds, actual_count, timeout, sigmask, &num);
+
+	if (err) {
+		free(fds);
+		return err;
+	}
+
+#define READ_SET_POLLSTUFF (POLLIN | POLLHUP | POLLERR)
+#define WRITE_SET_POLLSTUFF (POLLOUT | POLLERR)
+#define EXCEPT_SET_POLLSTUFF (POLLPRI)
+
+	int return_count = 0;
+	for (int fd = 0; fd < actual_count; ++fd) {
+		int events = fds[fd].events;
+		if ((events & POLLIN) && (fds[fd].revents & READ_SET_POLLSTUFF) == 0) {
+			FD_CLR(fds[fd].fd, read_set);
+			events &= ~POLLIN;
+		}
+
+		if ((events & POLLOUT) && (fds[fd].revents & WRITE_SET_POLLSTUFF) == 0) {
+			FD_CLR(fds[fd].fd, write_set);
+			events &= ~POLLOUT;
+		}
+
+		if ((events & POLLPRI) && (fds[fd].revents & EXCEPT_SET_POLLSTUFF) == 0) {
+			FD_CLR(fds[fd].fd, except_set);
+			events &= ~POLLPRI;
+		}
+
+		if (events)
+			return_count++;
+	}
+	*num_events = return_count;
+	free(fds);
 	return 0;
 }
 
