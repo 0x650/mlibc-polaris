@@ -54,7 +54,24 @@ struct PolarisSysdepTags : LibcPanic,
                            Chdir,
                            Ppoll,
                            Poll,
-                           Pselect {};
+                           Pselect,
+                           Pipe,
+                           Sleep,
+                           Ptsname,
+                           Tcsendbreak,
+                           Tcdrain,
+                           Tcflow,
+                           Tcflush,
+                           Tcgetwinsize,
+                           Tcsetwinsize,
+                           Tcgetattr,
+                           Tcsetattr,
+                           Faccessat,
+                           Access,
+                           Fsync,
+                           OpenDir,
+                           ReadEntries,
+                           GetResuid {};
 
 template <typename Tag>
 using Sysdeps = SysdepOf<PolarisSysdepTags, Tag>;

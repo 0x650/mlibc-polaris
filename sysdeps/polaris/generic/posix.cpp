@@ -10,6 +10,7 @@
 #include <mlibc/tcb.hpp>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/types.h>
@@ -86,6 +87,22 @@ int Sysdeps<Socket>::operator()(int family, int type, int protocol, int *fd) STU
 
     gid_t Sysdeps<GetGid>::operator()() {
 	return 0;
+}
+
+int Sysdeps<GetResuid>::operator()(uid_t *ruid, uid_t *euid, uid_t *suid) {
+	if (ruid != nullptr) {
+		*ruid = 0;
+	}
+
+	if (euid != nullptr) {
+		*euid = 0;
+	}
+
+	if (suid != nullptr) {
+		*suid = 0;
+	}
+
+	return (ruid != nullptr && euid != nullptr && suid != nullptr) ? 0 : EFAULT;
 }
 
 gid_t Sysdeps<GetEgid>::operator()() { return 0; }
@@ -273,6 +290,120 @@ int Sysdeps<Pselect>::operator()(
 	}
 	*num_events = return_count;
 	free(fds);
+	return 0;
+}
+
+int Sysdeps<Pipe>::operator()(int *fds, int flags) { return -syscall(SYSCALL_PIPE, fds, flags); }
+
+int Sysdeps<Sleep>::operator()(clockid_t clockid, time_t *secs, long *nanos) {
+	if (clockid != CLOCK_REALTIME && clockid != CLOCK_TAI && clockid != CLOCK_MONOTONIC)
+		return EINVAL;
+
+	struct timespec req = {.tv_sec = *secs, .tv_nsec = *nanos};
+	struct timespec rem = {};
+	int ret = syscall(SYSCALL_SLEEP, (size_t)&req, (size_t)&rem);
+
+	if (ret < 0)
+		return -ret;
+
+	if (secs != nullptr)
+		*secs = rem.tv_sec;
+
+	if (nanos != nullptr)
+		*nanos = rem.tv_nsec;
+
+	return 0;
+}
+
+int Sysdeps<Ptsname>::operator()(int fd, char *buffer, size_t length) {
+	int index;
+	if (int e = sysdep<Ioctl>(fd, TIOCGPTN, &index, nullptr); e)
+		return e;
+	if ((size_t)snprintf(buffer, length, "/dev/pts/%d", index) >= length) {
+		return ERANGE;
+	}
+	return 0;
+}
+
+int Sysdeps<Tcgetattr>::operator()(int fd, struct termios *attr) {
+	int ret;
+	return sysdep<Ioctl>(fd, TCGETS, attr, &ret);
+}
+
+int Sysdeps<Tcsetattr>::operator()(int fd, int optional_action, const struct termios *attr) {
+	int req;
+	switch (optional_action) {
+		case TCSANOW:
+			req = TCSETS;
+			break;
+		case TCSADRAIN:
+			req = TCSETSW;
+			break;
+		case TCSAFLUSH:
+			req = TCSETSF;
+			break;
+		default:
+			return EINVAL;
+	}
+
+	int ret;
+	return sysdep<Ioctl>(fd, req, (void *)attr, &ret);
+}
+
+int Sysdeps<Tcsendbreak>::operator()(int fd, int) {
+	// Like Linux, we ignore the duration and always send a break of the default length.
+	int ret;
+	return sysdep<Ioctl>(fd, TCSBRK, (void *)0, &ret);
+}
+
+int Sysdeps<Tcdrain>::operator()(int fd) {
+	int ret;
+	return sysdep<Ioctl>(fd, TCSBRK, (void *)1, &ret);
+}
+
+int Sysdeps<Tcflow>::operator()(int fd, int action) {
+	int ret;
+	return sysdep<Ioctl>(fd, TCXONC, (void *)(uintptr_t)action, &ret);
+}
+
+int Sysdeps<Tcflush>::operator()(int fd, int queue) {
+	int ret;
+	return sysdep<Ioctl>(fd, TCFLSH, (void *)(uintptr_t)queue, &ret);
+}
+
+int Sysdeps<Tcgetwinsize>::operator()(int fd, struct winsize *winsz) {
+	int result;
+	return sysdep<Ioctl>(fd, TIOCGWINSZ, winsz, &result);
+}
+
+int Sysdeps<Tcsetwinsize>::operator()(int fd, const struct winsize *winsz) {
+	int result;
+	return sysdep<Ioctl>(fd, TIOCSWINSZ, const_cast<struct winsize *>(winsz), &result);
+}
+
+int Sysdeps<Access>::operator()(const char *path, int mode) {
+	return sysdep<Faccessat>(AT_FDCWD, path, mode, 0);
+}
+
+int Sysdeps<Faccessat>::operator()(int dirfd, const char *pathname, int mode, int flags) {
+	(void)flags;
+	struct stat buf = {0};
+	return sysdep<Stat>(fsfd_target::fd_path, dirfd, pathname, mode & AT_SYMLINK_FOLLOW, &buf);
+}
+
+int Sysdeps<Fsync>::operator()(int fd) { return -syscall(SYSCALL_FSYNC, fd); }
+
+int Sysdeps<OpenDir>::operator()(const char *path, int *handle) {
+	return sysdep<Open>(path, O_RDONLY | O_DIRECTORY, 0600, handle);
+}
+
+int
+Sysdeps<ReadEntries>::operator()(int handle, void *buffer, size_t max_size, size_t *bytes_read) {
+	ssize_t ret = syscall(SYSCALL_READDIR, handle, (size_t)buffer, (size_t)max_size);
+	if (ret < 0) {
+		return ret;
+	}
+	*bytes_read = ret;
 	return 0;
 }
 
