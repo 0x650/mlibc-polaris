@@ -71,7 +71,13 @@ struct PolarisSysdepTags : LibcPanic,
                            Fsync,
                            OpenDir,
                            ReadEntries,
-                           GetResuid {};
+                           GetResuid,
+                           Mkdir,
+                           Mkdirat,
+                           Readlink,
+                           Readlinkat,
+                           Sync,
+                           Unlinkat {};
 
 template <typename Tag>
 using Sysdeps = SysdepOf<PolarisSysdepTags, Tag>;

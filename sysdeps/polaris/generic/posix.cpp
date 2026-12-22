@@ -407,4 +407,44 @@ Sysdeps<ReadEntries>::operator()(int handle, void *buffer, size_t max_size, size
 	return 0;
 }
 
+int Sysdeps<Mkdir>::operator()(const char *path, mode_t mode) {
+	return sysdep<Mkdirat>(AT_FDCWD, path, mode);
+}
+
+int Sysdeps<Mkdirat>::operator()(int dirfd, const char *path, mode_t mode) {
+	int fd = -1;
+	int ret = sysdep<Openat>(
+	    dirfd, path, O_RDONLY | O_CREAT | O_EXCL | O_DIRECTORY | O_CLOEXEC, mode, &fd
+	);
+	if (ret != 0) {
+		return ret;
+	}
+	sysdep<Close>(fd);
+	return 0;
+}
+
+int
+Sysdeps<Readlink>::operator()(const char *path, void *buffer, size_t max_size, ssize_t *length) {
+	return sysdep<Readlinkat>(AT_FDCWD, path, buffer, max_size, length);
+}
+
+int Sysdeps<Readlinkat>::operator()(
+    int dirfd, const char *path, void *buffer, size_t max_size, ssize_t *length
+) {
+	ssize_t ret = syscall(SYSCALL_READLINKAT, dirfd, path, buffer, max_size);
+	if (ret < 0) {
+		return -ret;
+	}
+	if (length != nullptr) {
+		*length = ret;
+	}
+	return 0;
+}
+
+void Sysdeps<Sync>::operator()() { syscall(SYSCALL_SYNC); }
+
+int Sysdeps<Unlinkat>::operator()(int fd, const char *path, int flags) {
+	return -syscall(SYSCALL_UNLINKAT, fd, path, flags);
+}
+
 } // namespace mlibc

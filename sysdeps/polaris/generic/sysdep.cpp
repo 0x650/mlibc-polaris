@@ -165,7 +165,7 @@ int Sysdeps<Stat>::operator()(
 		case fsfd_target::path:
 			return -syscall(SYSCALL_STATAT, AT_FDCWD, path, flags, statbuf);
 		case fsfd_target::fd:
-			return -syscall(SYSCALL_FSTAT, fd, statbuf);
+			return -syscall(SYSCALL_STATAT, fd, "", flags | 0x1000, statbuf);
 		case fsfd_target::fd_path:
 			return -syscall(SYSCALL_STATAT, fd, path, flags, statbuf);
 		default:
