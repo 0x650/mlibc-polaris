@@ -77,7 +77,8 @@ struct PolarisSysdepTags : LibcPanic,
                            Readlink,
                            Readlinkat,
                            Sync,
-                           Unlinkat {};
+                           Unlinkat,
+                           Kill {};
 
 template <typename Tag>
 using Sysdeps = SysdepOf<PolarisSysdepTags, Tag>;

@@ -123,20 +123,6 @@ int Sysdeps<GetSid>::operator()(pid_t pid, pid_t *sid) { return 0; }
 
 int Sysdeps<SetPgid>::operator()(pid_t pid, pid_t pgid) { return 0; }
 
-int Sysdeps<Sigprocmask>::operator()(
-    int how, const sigset_t *__restrict set, sigset_t *__restrict retrieve
-) {
-	mlibc::infoLogger() << "mlibc: sys_sigprocmask() is a stub" << frg::endlog;
-	return 0;
-}
-
-int Sysdeps<Sigaction>::operator()(
-    int sig, const struct sigaction *__restrict act, struct sigaction *__restrict oact
-) {
-	mlibc::infoLogger() << "mlibc: sys_sigaction() is a stub" << frg::endlog;
-	return 0;
-}
-
 int Sysdeps<Uname>::operator()(struct utsname *buf) { return -syscall(SYSCALL_UNAME, buf); }
 
 int Sysdeps<GetHostname>::operator()(char *buffer, size_t bufsize) {
@@ -446,5 +432,26 @@ void Sysdeps<Sync>::operator()() { syscall(SYSCALL_SYNC); }
 int Sysdeps<Unlinkat>::operator()(int fd, const char *path, int flags) {
 	return -syscall(SYSCALL_UNLINKAT, fd, path, flags);
 }
+
+int Sysdeps<Sigprocmask>::operator()(
+    int how, const sigset_t *__restrict set, sigset_t *__restrict retrieve
+) {
+	return -syscall(SYSCALL_SIGPROCMASK, how, set, retrieve);
+}
+
+extern "C" void __mlibc_restorer();
+
+int Sysdeps<Sigaction>::operator()(
+    int sig, const struct sigaction *__restrict act, struct sigaction *__restrict oact
+) {
+	if (act != nullptr) {
+		struct sigaction modified = *act;
+		modified.sa_restorer = __mlibc_restorer;
+		return -syscall(SYSCALL_SIGACTION, sig, &modified, oact);
+	}
+	return -syscall(SYSCALL_SIGACTION, sig, nullptr, oact);
+}
+
+int Sysdeps<Kill>::operator()(pid_t pid, int signal) { return -syscall(SYSCALL_KILL, pid, signal); }
 
 } // namespace mlibc

@@ -16,6 +16,7 @@ libc_sources += files(
 	'generic/posix.cpp',
 	'generic/thread.cpp',
 	host_machine.cpu_family() / 'thread.S',
+	host_machine.cpu_family() / 'signal.S',
 	host_machine.cpu_family() / 'arch-syscall.cpp',
 )
 
